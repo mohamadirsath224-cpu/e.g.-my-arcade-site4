@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mini Shot • viral</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: linear-gradient(145deg, #0b1424 0%, #1a2a3f 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+            touch-action: manipulation;
+        }
+        .game-container {
+            background: #1c2b3e;
+            padding: 20px 15px 25px;
+            border-radius: 48px 48px 28px 28px;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.7), inset 0 1px 3px rgba(255,255,255,0.08);
+            width: 100%;
+            max-width: 420px;
+            margin: 12px;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            background: radial-gradient(circle at 30% 30%, #2c405a, #0a1420);
+            border-radius: 28px;
+            box-shadow: inset 0 0 0 2px #3f5a7a, 0 8px 12px rgba(0,0,0,0.6);
+            touch-action: none;
+            cursor: crosshair;
+        }
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            color: #dfebf5;
+            padding: 12px 4px 6px 4px;
+            font-weight: 600;
+            letter-spacing: 0.3px;
+        }
+        .hud-left, .hud-right {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            background: #101f2e;
+            padding: 6px 16px;
+            border-radius: 40px;
+            backdrop-filter: blur(2px);
+            box-shadow: inset 0 1px 4px #2e4760, 0 4px 6px #04080e;
+            white-space: nowrap;
+        }
+        .score, .level {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 1.15rem;
+        }
+        .score span, .level span {
+            background: #23364b;
+            padding: 2px 10px;
+            border-radius: 40px;
+            min-width: 38px;
+            text-align: center;
+            color: #f2e9b0;
+            font-weight: 700;
+            font-size: 1.25rem;
+            font-variant-numeric: tabular-nums;
+        }
+        .gun-skin-indicator {
+            background: #192c3f;
+            padding: 6px 14px;
+            border-radius: 40px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #d2def0;
+            font-size: 0.9rem;
+            box-shadow: inset 0 1px 3px #2e4b69;
+        }
+        .gun-emoji {
+            font-size: 1.65rem;
+            line-height: 1;
+            filter: drop-shadow(0 3px 2px #00000060);
+        }
+        .controls-bar {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 16px;
+            gap: 12px;
+        }
+        .btn {
+            background: #273d57;
+            border: none;
+            color: #e8f0fe;
+            font-weight: 600;
+            padding: 12px 0;
+            border-radius: 60px;
+            font-size: 1rem;
+            flex: 1;
+            box-shadow: 0 6px 0 #0f1a28, 0 8px 12px rgba(0,0,0,0.4);
+            transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.12s ease;
+            touch-action: manipulation;
+            cursor: pointer;
+            text-align: center;
+            letter-spacing: 0.5px;
+        }
+        .btn:hover {
+            filter: brightness(1.08);
+        }
+        .btn:active {
+            transform: translateY(5px);
+            box-shadow: 0 1px 0 #0f1a28, 0 6px 10px rgba(0,0,0,0.6);
+        }
+        .btn-primary {
+            background: #3d6a9b;
+            box-shadow: 0 6px 0 #1e3a58;
+        }
+        .btn-primary:active {
+            background: #2d5580;
+        }
+        .btn-skin {
+            background: #3f435e;
+            box-shadow: 0 6px 0 #25283b;
+        }
+        .footer-note {
+            color: #8b9eb5;
+            font-size: 0.75rem;
+            text-align: center;
+            margin-top: 14px;
+            opacity: 0.8;
+        }
+        @media (max-width: 460px) {
+            .game-container { padding: 14px 12px 20px; border-radius: 36px 36px 24px 24px; }
+            .hud-left, .hud-right { padding: 5px 12px; gap: 8px; }
+            .score, .level { font-size: 1rem; }
+            .score span, .level span { font-size: 1.1rem; min-width: 32px; padding: 2px 8px; }
+            .gun-emoji { font-size: 1.4rem; }
+            .gun-skin-indicator { font-size: 0.8rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+    <div class="hud">
+        <div class="hud-left">
+            <div class="score">🎯 <span id="scoreDisplay">0</span></div>
+            <div class="level">📈 <span id="levelDisplay">1</span></div>
+        </div>
+        <div class="hud-right gun-skin-indicator">
+            <span class="gun-emoji" id="gunEmoji">🔫</span>
+            <span id="skinName">classic</span>
+        </div>
+    </div>
+
+    <div class="controls-bar">
+        <button class="btn btn-primary" id="resetBtn">↺ new run</button>
+        <button class="btn btn-skin" id="skinBtn">🎨 skin</button>
+    </div>
+    <div class="footer-note">tap canvas → shoot • enemies speed up • best: <span id="bestDisplay">0</span></div>
+</div>
+
+<script>
+    (function(){
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreSpan = document.getElementById('scoreDisplay');
+        const levelSpan = document.getElementById('levelDisplay');
+        const bestSpan = document.getElementById('bestDisplay');
+        const gunEmojiSpan = document.getElementById('gunEmoji');
+        const skinNameSpan = document.getElementById('skinName');
+        const resetBtn = document.getElementById('resetBtn');
+        const skinBtn = document.getElementById('skinBtn');
+
+        // Logical canvas dimensions (matched to original coordinates)
+        const WIDTH = 400;
+        const HEIGHT = 400;
+
+        // High-DPI canvas setup
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = WIDTH * dpr;
+            canvas.height = HEIGHT * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // ---------- game state ----------
+        const GUN_SKINS = [
+            { name: 'classic', emoji: '🔫', color: '#f6d56f', glow: '#ffaa2b', core: '#fff5d1' },
+            { name: 'blaster', emoji: '🔵', color: '#58b8ff', glow: '#1e78ff', core: '#d9f0ff' },
+            { name: 'laser',   emoji: '💠', color: '#6ff7ff', glow: '#00c8ff', core: '#e6feff' },
+            { name: 'toxic',   emoji: '🧪', color: '#7dff8b', glow: '#28d64c', core: '#e0ffe4' },
+            { name: 'flame',   emoji: '🔥', color: '#ff8547', glow: '#ff3b1f', core: '#ffe5cc' },
+        ];
+        let currentSkinIndex = 0;
+
+        const BEST_KEY = 'mini_shot_best_score';
+        let bestScore = 0;
+        try {
+            bestScore = Number(localStorage.getItem(BEST_KEY)) || 0;
+        } catch (e) {
+            bestScore = 0;
+        }
+
+        let score = 0;
+        let level = 1;
+        let gameActive = true;
+        let gameOverAt = 0;
+        let enemySpawnTimer = 0;
+        let enemies = [];
+        let shots = [];
+        let particles = [];
+        let popups = [];
+        let pulseRings = [];
+        let shakeTime = 0;
+        let shakePower = 0;
+        let frameId = null;
+        let lastTime = 0;
+
+        // player (turret / shooting origin)
+        const player = {
+            x: WIDTH / 2,
+            y: HEIGHT / 2,
+            size: 14,
+            angle: -Math.PI / 2,
+            recoil: 0
+        };
+
+        // ---------- tuning ----------
+        const BASE_SPEED = 1.3;
+        const LEVEL_SPEED_BONUS = 0.3;   // per level
+        const MAX_ENEMIES = 18;
+        const SPAWN_RATE_BASE = 30;      // frames between spawns (at 60fps)
+        const ENEMY_RADIUS = 8;
+
+        // ---------- helpers ----------
+        function getSkin() {
+            return GUN_SKINS[currentSkinIndex];
+        }
+
+        function updateUI() {
+            scoreSpan.textContent = score;
+            levelSpan.textContent = level;
+            bestSpan.textContent = bestScore;
+            const skin = getSkin();
+            gunEmojiSpan.textContent = skin.emoji;
+            skinNameSpan.textContent = skin.name;
+        }
+
+        function saveBest() {
+            if (score > bestScore) {
+                bestScore = score;
+                try {
+                    localStorage.setItem(BEST_KEY, String(bestScore));
+                } catch (e) {}
+            }
+        }
+
+        function triggerShake(power, duration) {
+            shakePower = Math.max(shakePower, power);
+            shakeTime = Math.max(shakeTime, duration);
+        }
+
+        function addBurst(x, y, color, count, speedScale = 1) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = (1.1 + Math.random() * 2.8) * speedScale;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 1,
+                    decay: 0.035 + Math.random() * 0.03,
+                    radius: 2 + Math.random() * 2.8,
+                    color
+                });
+            }
+        }
+
+        function addPopup(x, y, text, color, size = 14) {
+            popups.push({ x, y, text, color, size, life: 1 });
+        }
+
+        function addPulseRing(x, y, startR, endR, color, lineWidth = 2.5) {
+            pulseRings.push({ x, y, r: startR, endR, color, lineWidth, life: 1 });
+        }
+
+        // spawn enemy (away from player)
+        function spawnEnemy() {
+            if (enemies.length >= MAX_ENEMIES) return false;
+
+            const margin = 24;
+            let x, y;
+            const side = Math.floor(Math.random() * 4);
+            if (side === 0) { // top
+                x = Math.random() * WIDTH;
+                y = -margin;
+            } else if (side === 1) { // right
+                x = WIDTH + margin;
+                y = Math.random() * HEIGHT;
+            } else if (side === 2) { // bottom
+                x = Math.random() * WIDTH;
+                y = HEIGHT + margin;
+            } else { // left
+                x = -margin;
+                y = Math.random() * HEIGHT;
+            }
+
+            // speed scales with level
+            const speed = BASE_SPEED + (level - 1) * LEVEL_SPEED_BONUS;
+            const isBig = Math.random() > 0.7;
+            enemies.push({
+                x, y,
+                radius: ENEMY_RADIUS + (isBig ? 3 : 0),
+                speed: speed + Math.random() * 0.7,
+                isBig,
+                wobble: Math.random() * Math.PI * 2
+            });
+            return true;
+        }
+
+        // move enemies toward player
+        function updateEnemies(step) {
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const e = enemies[i];
+                const dx = player.x - e.x;
+                const dy = player.y - e.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist < 0.1) continue;
+
+                const normX = dx / dist;
+                const normY = dy / dist;
+                e.x += normX * e.speed * step;
+                e.y += normY * e.speed * step;
+                e.wobble += 0.12 * step;
+
+                // collision with player? → game over
+                if (dist < player.size + e.radius - 2) {
+                    gameActive = false;
+                    gameOverAt = performance.now();
+                    saveBest();
+                    updateUI();
+                    triggerShake(8, 18);
+                    addBurst(player.x, player.y, '#ff5c5c', 22, 1.4);
+                    addBurst(player.x, player.y, getSkin().color, 12, 1.1);
+                    addPulseRing(player.x, player.y, player.size, 85, '#ff5c5c', 4);
+                    return;
+                }
+            }
+        }
+
+        // remove enemies that leave far outside bounds
+        function trimEnemies() {
+            const limit = WIDTH + 120;
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const e = enemies[i];
+                if (Math.abs(e.x) > limit || Math.abs(e.y) > limit) {
+                    enemies.splice(i, 1);
+                }
+            }
+        }
+
+        function updateEffects(step) {
+            if (player.recoil > 0) {
+                player.recoil = Math.max(0, player.recoil - 0.18 * step);
+            }
+            if (shakeTime > 0) {
+                shakeTime = Math.max(0, shakeTime - step);
+                if (shakeTime === 0) shakePower = 0;
+            }
+
+            for (let i = shots.length - 1; i >= 0; i--) {
+                shots[i].life -= 0.11 * step;
+                if (shots[i].life <= 0) shots.splice(i, 1);
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * step;
+                p.y += p.vy * step;
+                p.vx *= Math.pow(0.94, step);
+                p.vy *= Math.pow(0.94, step);
+                p.life -= p.decay * step;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = popups.length - 1; i >= 0; i--) {
+                const pop = popups[i];
+                pop.y -= 0.75 * step;
+                pop.life -= 0.025 * step;
+                if (pop.life <= 0) popups.splice(i, 1);
+            }
+
+            for (let i = pulseRings.length - 1; i >= 0; i--) {
+                const ring = pulseRings[i];
+                ring.life -= 0.055 * step;
+                if (ring.life <= 0) pulseRings.splice(i, 1);
+            }
+        }
+
+        function getCanvasPoint(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = WIDTH / rect.width;
+            const scaleY = HEIGHT / rect.height;
+            return {
+                x: Math.min(Math.max((clientX - rect.left) * scaleX, 0), WIDTH),
+                y: Math.min(Math.max((clientY - rect.top) * scaleY, 0), HEIGHT)
+            };
+        }
+
+        // shoot : remove enemies under crosshair
+        function shootAt(mx, my) {
+            if (!gameActive) return false;
+
+            const { x: cx, y: cy } = getCanvasPoint(mx, my);
+            const skin = getSkin();
+
+            // Aim turret and kick recoil
+            player.angle = Math.atan2(cy - player.y, cx - player.x);
+            player.recoil = 1;
+
+            // Check enemies
+            let hitCount = 0;
+            const hitRadius = 22;   // forgiving tap area
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const e = enemies[i];
+                const dist = Math.hypot(cx - e.x, cy - e.y);
+                if (dist < e.radius + hitRadius) {
+                    addBurst(e.x, e.y, skin.color, 8, 1);
+                    addBurst(e.x, e.y, '#ff6b6b', 5, 0.85);
+                    enemies.splice(i, 1);
+                    hitCount++;
+                }
+            }
+
+            shots.push({
+                x1: player.x + Math.cos(player.angle) * 14,
+                y1: player.y + Math.sin(player.angle) * 14,
+                x2: cx,
+                y2: cy,
+                color: skin.color,
+                glow: skin.glow,
+                core: skin.core,
+                hit: hitCount > 0,
+                life: 1
+            });
+
+            if (hitCount > 0) {
+                addPulseRing(cx, cy, 8, hitRadius + 16, skin.color, 2.5);
+                triggerShake(Math.min(2 + hitCount * 1.2, 5), 6);
+
+                // scoring: base + level bonus
+                const addScore = hitCount * (1 + Math.floor(level / 2));
+                score += addScore;
+                saveBest();
+
+                const label = hitCount > 1 ? `+${addScore} ×${hitCount}!` : `+${addScore}`;
+                addPopup(cx, cy - 8, label, skin.core, hitCount > 1 ? 16 : 14);
+
+                // level up every 6 points (cumulative)
+                const newLevel = Math.floor(score / 6) + 1;
+                if (newLevel > level) {
+                    level = newLevel;
+                    addPulseRing(player.x, player.y, player.size, 110, '#f2e9b0', 3.5);
+                    addPopup(player.x, player.y - 26, `LEVEL ${level}!`, '#f2e9b0', 17);
+                    triggerShake(4, 10);
+                    // extra spawn when leveling (feels rewarding)
+                    spawnEnemy();
+                }
+                updateUI();
+                return true;
+            } else {
+                addPulseRing(cx, cy, 4, 18, 'rgba(223, 235, 245, 0.5)', 1.5);
+            }
+            return false;
+        }
+
+        // ---------- rendering ----------
+        function drawArena() {
+            // Clear and paint subtle radial gradient background
+            const bg = ctx.createRadialGradient(WIDTH * 0.3, HEIGHT * 0.3, 18, WIDTH * 0.5, HEIGHT * 0.5, WIDTH * 0.72);
+            bg.addColorStop(0, '#2c405a');
+            bg.addColorStop(1, '#0a1420');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+            // Subtle radar rings around center
+            ctx.save();
+            ctx.strokeStyle = 'rgba(130, 170, 215, 0.08)';
+            ctx.lineWidth = 1;
+            [60, 120, 180].forEach(r => {
+                ctx.beginPath();
+                ctx.arc(player.x, player.y, r, 0, Math.PI * 2);
+                ctx.stroke();
+            });
+            ctx.restore();
+        }
+
+        function drawPulseRings() {
+            for (const ring of pulseRings) {
+                const progress = 1 - ring.life;
+                const radius = ring.r + (ring.endR - ring.r) * progress;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ring.life * 0.85);
+                ctx.strokeStyle = ring.color;
+                ctx.lineWidth = ring.lineWidth * ring.life;
+                ctx.beginPath();
+                ctx.arc(ring.x, ring.y, radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        function drawShots() {
+            for (const s of shots) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, s.life);
+                ctx.lineCap = 'round';
+
+                // Outer glow beam
+                ctx.strokeStyle = s.glow;
+                ctx.lineWidth = (s.hit ? 7 : 4) * s.life;
+                ctx.beginPath();
+                ctx.moveTo(s.x1, s.y1);
+                ctx.lineTo(s.x2, s.y2);
+                ctx.stroke();
+
+                // Bright core
+                ctx.strokeStyle = s.core;
+                ctx.lineWidth = (s.hit ? 2.8 : 1.5) * s.life;
+                ctx.beginPath();
+                ctx.moveTo(s.x1, s.y1);
+                ctx.lineTo(s.x2, s.y2);
+                ctx.stroke();
+
+                // Muzzle flash & tap spark
+                ctx.fillStyle = s.core;
+                ctx.beginPath();
+                ctx.arc(s.x1, s.y1, (s.hit ? 7 : 4.5) * s.life, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(s.x2, s.y2, (s.hit ? 6 : 3.5) * s.life, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function drawEnemies() {
+            for (const e of enemies) {
+                const angle = Math.atan2(player.y - e.y, player.x - e.x);
+                const pulse = 1 + Math.sin(e.wobble) * 0.06;
+                const r = e.radius * pulse;
+
+                ctx.save();
+                ctx.translate(e.x, e.y);
+
+                // Glow shadow
+                ctx.shadowColor = e.isBig ? '#ff2a55' : '#ff6b4a';
+                ctx.shadowBlur = 10;
+
+                // Enemy body
+                ctx.fillStyle = e.isBig ? '#e63956' : '#ff6b57';
+                ctx.beginPath();
+                ctx.arc(0, 0, r, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.shadowBlur = 0;
+
+                // Dark rim
+                ctx.strokeStyle = e.isBig ? '#590d1f' : '#6e1d16';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Highlight dot facing toward center
+                ctx.rotate(angle);
+                ctx.fillStyle = '#ffe5e0';
+                ctx.beginPath();
+                ctx.arc(r * 0.42, -r * 0.24, Math.max(1.5, r * 0.18), 0, Math.PI * 2);
+                ctx.arc(r * 0.42, r * 0.24, Math.max(1.5, r * 0.18), 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        function drawPlayer() {
+            const skin = getSkin();
+            const kick = player.recoil * 4;
+
+            ctx.save();
+            ctx.translate(player.x, player.y);
+
+            // Base ring
+            ctx.fillStyle = '#132436';
+            ctx.beginPath();
+            ctx.arc(0, 0, player.size + 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = gameActive ? skin.color : '#ff5c5c';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            // Rotating barrel
+            ctx.save();
+            ctx.rotate(player.angle);
+            ctx.fillStyle = '#d7e6f5';
+            ctx.fillRect(4 - kick, -4, 15, 8);
+            ctx.fillStyle = skin.color;
+            ctx.fillRect(14 - kick, -3.5, 6, 7);
+            ctx.restore();
+
+            // Core orb
+            ctx.shadowColor = gameActive ? skin.glow : '#ff3b3b';
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = gameActive ? skin.color : '#ff5c5c';
+            ctx.beginPath();
+            ctx.arc(0, 0, player.size - 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = skin.core;
+            ctx.beginPath();
+            ctx.arc(-2, -2, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawParticles() {
+            for (const p of particles) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius * p.life, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function drawPopups() {
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            for (const pop of popups) {
+                ctx.globalAlpha = Math.max(0, pop.life);
+                ctx.font = `700 ${pop.size}px "Segoe UI", Roboto, system-ui, sans-serif`;
+                ctx.strokeStyle = 'rgba(5, 10, 18, 0.85)';
+                ctx.lineWidth = 3.5;
+                ctx.strokeText(pop.text, pop.x, pop.y);
+                ctx.fillStyle = pop.color;
+                ctx.fillText(pop.text, pop.x, pop.y);
+            }
+            ctx.restore();
+        }
+
+        function drawGameOverOverlay() {
+            ctx.save();
+            ctx.fillStyle = 'rgba(8, 16, 28, 0.72)';
+            ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            ctx.fillStyle = '#ff7b7b';
+            ctx.font = '800 32px "Segoe UI", Roboto, system-ui, sans-serif';
+            ctx.fillText('GAME OVER', WIDTH / 2, HEIGHT / 2 - 44);
+
+            ctx.fillStyle = '#f2e9b0';
+            ctx.font = '700 22px "Segoe UI", Roboto, system-ui, sans-serif';
+            ctx.fillText(`Score ${score}  •  Lv ${level}`, WIDTH / 2, HEIGHT / 2 + 2);
+
+            ctx.fillStyle = '#9fc0df';
+            ctx.font = '600 14px "Segoe UI", Roboto, system-ui, sans-serif';
+            ctx.fillText(`Best: ${bestScore}`, WIDTH / 2, HEIGHT / 2 + 34);
+
+            ctx.fillStyle = '#d2def0';
+            ctx.font = '600 15px "Segoe UI", Roboto, system-ui, sans-serif';
+            ctx.fillText('tap canvas or press new run', WIDTH / 2, HEIGHT / 2 + 70);
+            ctx.restore();
+        }
+
+        function render() {
+            ctx.save();
+            if (shakeTime > 0 && shakePower > 0) {
+                const ox = (Math.random() - 0.5) * 2 * shakePower;
+                const oy = (Math.random() - 0.5) * 2 * shakePower;
+                ctx.translate(ox, oy);
+            }
+
+            drawArena();
+            drawPulseRings();
+            drawShots();
+            drawEnemies();
+            drawPlayer();
+            drawParticles();
+            drawPopups();
+
+            if (!gameActive) {
+                drawGameOverOverlay();
+            }
+            ctx.restore();
+        }
+
+        // ---------- game loop ----------
+        function loop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+            lastTime = timestamp;
+            const step = dt * 60;
+
+            if (gameActive) {
+                enemySpawnTimer += step;
+                const spawnInterval = Math.max(10, SPAWN_RATE_BASE - (level - 1) * 2.2);
+                if (enemySpawnTimer >= spawnInterval) {
+                    enemySpawnTimer = 0;
+                    spawnEnemy();
+                }
+                updateEnemies(step);
+                trimEnemies();
+            }
+
+            updateEffects(step);
+            render();
+
+            frameId = requestAnimationFrame(loop);
+        }
+
+        // ---------- reset / new run ----------
+        function resetGame() {
+            gameActive = true;
+            enemies = [];
+            shots = [];
+            particles = [];
+            popups = [];
+            pulseRings = [];
+            score = 0;
+            level = 1;
+            enemySpawnTimer = 0;
+            shakeTime = 0;
+            shakePower = 0;
+            player.x = WIDTH / 2;
+            player.y = HEIGHT / 2;
+            player.angle = -Math.PI / 2;
+            player.recoil = 0;
+            lastTime = 0;
+            updateUI();
+
+            // initial enemies
+            for (let i = 0; i < 3; i++) {
+                spawnEnemy();
+            }
+
+            if (frameId !== null) {
+                cancelAnimationFrame(frameId);
+            }
+            frameId = requestAnimationFrame(loop);
+        }
+
+        // ---------- events ----------
+        canvas.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            if (!gameActive) {
+                // Short cooldown so frantic dying taps don't instantly skip the summary
+                if (performance.now() - gameOverAt > 450) {
+                    resetGame();
+                }
+                return;
+            }
+            shootAt(e.clientX, e.clientY);
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (!gameActive || e.pointerType !== 'mouse') return;
+            const { x, y } = getCanvasPoint(e.clientX, e.clientY);
+            player.angle = Math.atan2(y - player.y, x - player.x);
+        });
+
+        resetBtn.addEventListener('click', () => {
+            resetGame();
+        });
+
+        skinBtn.addEventListener('click', () => {
+            currentSkinIndex = (currentSkinIndex + 1) % GUN_SKINS.length;
+            updateUI();
+            if (gameActive) {
+                addPulseRing(player.x, player.y, player.size, player.size + 30, getSkin().color, 3);
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            const key = e.key.toLowerCase();
+            if (key === 'r') {
+                resetGame();
+            } else if (key === 's') {
+                skinBtn.click();
+            } else if (!gameActive && (key === ' ' || key === 'enter')) {
+                e.preventDefault();
+                resetGame();
+            }
+        });
+
+        // Start game immediately
+        resetGame();
+    })();
+</script>
+</body>
+</html>
